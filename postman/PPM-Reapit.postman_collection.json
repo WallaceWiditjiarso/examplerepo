@@ -1,0 +1,156 @@
+{
+  "info": {
+    "name": "PPM Reapit Enquiry Integration",
+    "_postman_id": "8b3a9d7e-b4b8-4ed7-a24e-4e2dfe9e7b6c",
+    "description": "Tests for the local Next.js enquiry API and the Reapit Foundations API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "reapitClientId", "value": "" },
+    { "key": "reapitClientSecret", "value": "" },
+    { "key": "reapitCustomer", "value": "SBOX" },
+    { "key": "reapitApiVersion", "value": "2020-01-31" },
+    { "key": "reapitEntityType", "value": "websiteEnquiry" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Local app - config check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/test"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Config payload returned', function () { pm.expect(json.environment).to.be.an('object'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Local app - Reapit connection check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/test?checkReapit=true"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Connection succeeded', function () { pm.expect(json.connection.success).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Local app - submit enquiry",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Wallace Widitjiarso\",\n  \"email\": \"wallace@example.com\",\n  \"phone\": \"+61 400 000 000\",\n  \"propertyInterest\": \"off-plan\",\n  \"investorType\": \"local\",\n  \"message\": \"Interested in a 2 bedroom apartment.\"\n}"
+        },
+        "url": "{{baseUrl}}/api/contact"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201', function () { pm.response.to.have.status(201); });",
+              "const json = pm.response.json();",
+              "pm.test('Submission succeeded', function () { pm.expect(json.success).to.eql(true); });",
+              "pm.test('Entity id returned', function () { pm.expect(json.data.entityId).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Direct Reapit - get token",
+      "request": {
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "{{reapitClientId}}", "type": "string" },
+            { "key": "password", "value": "{{reapitClientSecret}}", "type": "string" }
+          ]
+        },
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "client_credentials", "type": "text" },
+            { "key": "client_id", "value": "{{reapitClientId}}", "type": "text" }
+          ]
+        },
+        "url": "https://connect.reapit.cloud/token"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Token request succeeded', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('accessToken', json.access_token);",
+              "pm.test('Access token saved', function () { pm.expect(pm.collectionVariables.get('accessToken')).to.be.a('string').and.not.empty; });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Direct Reapit - create metadata enquiry",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "api-version", "value": "{{reapitApiVersion}}" },
+          { "key": "reapit-customer", "value": "{{reapitCustomer}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entityType\": \"{{reapitEntityType}}\",\n  \"entityId\": \"website-enquiry-postman-001\",\n  \"metadata\": {\n    \"source\": \"postman-direct-test\",\n    \"submittedAt\": \"2026-03-25T10:00:00Z\",\n    \"name\": \"Wallace Widitjiarso\",\n    \"email\": \"wallace@example.com\",\n    \"phone\": \"+61 400 000 000\",\n    \"propertyInterest\": \"off-plan\",\n    \"investorType\": \"local\",\n    \"message\": \"Direct metadata test from Postman\"\n  }\n}"
+        },
+        "url": "https://platform.reapit.cloud/metadata"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Metadata request created', function () { pm.response.to.have.status(201); });",
+              "pm.test('Location header exists', function () { pm.expect(pm.response.headers.get('Location') || pm.response.headers.get('location')).to.exist; });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

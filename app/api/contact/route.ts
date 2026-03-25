@@ -1,58 +1,57 @@
 import { NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
-import Enquiry from "@/models/Enquiry";
+import {
+  submitEnquiryToReapit,
+  validateContactPayload,
+  type ContactFormPayload,
+} from "@/lib/reapit";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const body = (await request.json()) as Partial<ContactFormPayload>;
+    const validation = validateContactPayload(body);
 
-    const {
-      name,
-      email,
-      phone,
-      propertyInterest,
-      investorType,
-      message,
-    } = body;
-
-    if (!name || !email || !phone || !propertyInterest || !investorType) {
+    if (!validation.isValid) {
       return NextResponse.json(
         {
           success: false,
-          message: "Please fill in all required fields.",
+          message: "Please fix the validation errors and try again.",
+          errors: validation.errors,
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    await connectDB();
-
-    const enquiry = await Enquiry.create({
-      name,
-      email,
-      phone,
-      propertyInterest,
-      investorType,
-      message,
+    const result = await submitEnquiryToReapit({
+      name: body.name!.trim(),
+      email: body.email!.trim(),
+      phone: body.phone!.trim(),
+      propertyInterest: body.propertyInterest!.trim(),
+      investorType: body.investorType!.trim(),
+      message: body.message?.trim() || "",
     });
 
     return NextResponse.json(
       {
         success: true,
-        message: "Enquiry submitted successfully.",
-        enquiry,
+        message: "Enquiry submitted to Reapit successfully.",
+        data: result,
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
-    console.error("Contact form error:", error);
+    console.error("Contact form Reapit integration error:", error);
+
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Something went wrong while submitting the form.";
 
     return NextResponse.json(
       {
         success: false,
-        message: "Something went wrong while submitting the form.",
+        message,
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
