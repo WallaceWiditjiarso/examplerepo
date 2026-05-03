@@ -58,9 +58,6 @@ export async function POST(request: Request) {
       fieldErrors.password = "Include at least 1 number";
     } else if (!/[^A-Za-z0-9]/.test(password)) {
       fieldErrors.password = "Include at least 1 special character";
-    } else if (!isStrongPassword(password)) {
-      fieldErrors.password =
-        "Password must meet all password requirements";
     }
 
     if (!confirmPassword) {

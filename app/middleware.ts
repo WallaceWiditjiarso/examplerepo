@@ -6,6 +6,7 @@ export default auth((req) => {
   const role = req.auth?.user?.role;
   const userType = (req.auth?.user as { userType?: string } | undefined)?.userType;
   const pendingApproval = (req.auth?.user as { pendingApproval?: boolean } | undefined)?.pendingApproval;
+  const accountStatus = (req.auth?.user as { accountStatus?: string } | undefined)?.accountStatus;
   const pathname = req.nextUrl.pathname;
 
   // Admin routes: must be admin
@@ -26,7 +27,7 @@ export default auth((req) => {
     const isApprovedExistingClient =
       role === "client" &&
       userType === "existing_client" &&
-      !pendingApproval;
+      accountStatus === "approved-existing-client";
     if (!isAdmin && !isApprovedExistingClient) {
       return NextResponse.redirect(new URL("/", req.url));
     }

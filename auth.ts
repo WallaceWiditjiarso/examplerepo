@@ -69,6 +69,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.accountStatus = u.accountStatus;
         token.pendingApproval = u.pendingApproval;
         token.phone = u.phone;
+      } else {
+        // Refresh mutable fields from DB on every token reuse so admin
+        // status changes (approve/reject) take effect without re-login.
+        await connectDB();
+        const fresh = await User.findOne({ email: token.email }).lean() as {
+          role?: string; userType?: string; accountStatus?: string;
+          pendingApproval?: boolean; phone?: string;
+        } | null;
+        if (fresh) {
+          token.role = fresh.role;
+          token.userType = fresh.userType;
+          token.accountStatus = fresh.accountStatus;
+          token.pendingApproval = fresh.pendingApproval;
+          token.phone = fresh.phone;
+        }
       }
       return token;
     },

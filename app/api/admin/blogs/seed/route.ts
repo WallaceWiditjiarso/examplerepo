@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { connectDB } from "@/lib/mongodb";
 import BlogPost from "@/models/BlogPost";
 import { blogPosts } from "@/lib/blog-data";
@@ -10,6 +11,11 @@ function parseMonthYear(value: string) {
 }
 
 export async function POST() {
+  const session = await auth();
+  if (!session || session.user?.role !== "admin") {
+    return NextResponse.json({ message: "Unauthorised" }, { status: 401 });
+  }
+
   await connectDB();
 
   let created = 0;
